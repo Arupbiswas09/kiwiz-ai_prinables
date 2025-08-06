@@ -2,10 +2,55 @@ import Navigation from "@/components/Navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Sparkles, Upload, Eye } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
+import { Sparkles, Upload, Eye, Download, Loader2 } from "lucide-react";
+import { useState } from "react";
+import { useImageGeneration } from "@/hooks/useImageGeneration";
 import dashboardMonster from "@/assets/dashboard-monster.png";
 
 const Dashboard = () => {
+  const [prompt, setPrompt] = useState("");
+  const [generationType, setGenerationType] = useState<'coloring' | 'tracing' | 'drawing'>('coloring');
+  
+  const {
+    isGenerating,
+    imageUrl,
+    error,
+    progress,
+    queuePosition,
+    estimatedWaitTime,
+    generateImage,
+    downloadImage,
+    reset
+  } = useImageGeneration();
+
+  const handleGenerate = async () => {
+    console.log('Generate button clicked!', { prompt, generationType });
+    if (!prompt.trim()) {
+      console.log('No prompt provided, returning early');
+      return;
+    }
+    
+    console.log('Calling generateImage...');
+    await generateImage({
+      prompt: prompt.trim(),
+      generation_type: generationType,
+      batch_size: 1,
+    });
+  };
+
+  const handleDownload = () => {
+    console.log('Download button clicked!');
+    downloadImage(`kiwiz-${generationType}-${Date.now()}.png`);
+  };
+
+  const handleTestClick = () => {
+    console.log('Test button clicked!');
+    alert('Test button works!');
+  };
+
   const printableCategories = [
     {
       title: "Cursive Alphabets",
@@ -68,23 +113,129 @@ const Dashboard = () => {
             
             <div className="bg-white rounded-xl p-6 max-w-md mx-auto mb-6">
               <h3 className="text-xl font-bold mb-4 text-foreground">Generate New Artworks</h3>
+              
+              {/* Test Button */}
+              <Button 
+                onClick={handleTestClick}
+                className="w-full mb-4 bg-red-500 hover:bg-red-600 text-white"
+              >
+                🔧 Test Button (Click Me!)
+              </Button>
+              
+              {/* Generation Type Selector */}
+              <div className="mb-4">
+                <Select value={generationType} onValueChange={(value: 'coloring' | 'tracing' | 'drawing') => setGenerationType(value)}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select generation type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="coloring">Coloring Page</SelectItem>
+                    <SelectItem value="tracing">Tracing Sheet</SelectItem>
+                    <SelectItem value="drawing">Drawing Illustration</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Prompt Input */}
               <Input 
                 placeholder="Describe your magical creation in few words..." 
                 className="mb-4"
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                disabled={isGenerating}
               />
-              <Button className="w-full bg-primary hover:bg-primary-dark text-primary-foreground">
-                <Sparkles className="w-4 h-4 mr-2" />
-                Generate Image
+
+              {/* Generate Button */}
+              <Button 
+                className="w-full bg-primary hover:bg-primary-dark text-primary-foreground"
+                onClick={handleGenerate}
+                disabled={isGenerating || !prompt.trim()}
+              >
+                {isGenerating ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Generating...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4 mr-2" />
+                    Generate Image
+                  </>
+                )}
               </Button>
+
+              {/* Progress and Status */}
+              {isGenerating && (
+                <div className="mt-4 space-y-2">
+                  <Progress value={progress} className="w-full" />
+                  <div className="flex justify-between text-sm text-muted-foreground">
+                    <span>{progress}% complete</span>
+                    {queuePosition && <span>Position: {queuePosition}</span>}
+                  </div>
+                  {estimatedWaitTime && (
+                    <p className="text-sm text-muted-foreground">
+                      Estimated completion: {estimatedWaitTime}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Error Display */}
+              {error && (
+                <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                  <p className="text-sm text-red-600">{error}</p>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="mt-2"
+                    onClick={reset}
+                  >
+                    Try Again
+                  </Button>
+                </div>
+              )}
             </div>
             
             {/* Generated Image Preview */}
             <div className="bg-white rounded-xl p-4 max-w-sm mx-auto">
-              <img 
-                src={dashboardMonster} 
-                alt="Generated monster character" 
-                className="w-full h-48 object-contain rounded-lg"
-              />
+              {imageUrl ? (
+                <div className="space-y-4">
+                  <img 
+                    src={imageUrl} 
+                    alt="Generated artwork" 
+                    className="w-full h-48 object-contain rounded-lg"
+                  />
+                  <div className="flex gap-2">
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      onClick={handleDownload}
+                      className="flex-1"
+                    >
+                      <Download className="w-4 h-4 mr-2" />
+                      Download
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      onClick={reset}
+                      className="flex-1"
+                    >
+                      Generate New
+                    </Button>
+                  </div>
+                  <Badge variant="secondary" className="text-xs">
+                    {generationType} • Generated with AI
+                  </Badge>
+                </div>
+              ) : (
+                <div className="h-48 flex items-center justify-center text-muted-foreground">
+                  <div className="text-center">
+                    <Sparkles className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                    <p className="text-sm">Your generated artwork will appear here</p>
+                  </div>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
